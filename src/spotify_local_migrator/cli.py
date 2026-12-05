@@ -234,6 +234,97 @@ def scan(
 
 @app.command()
 @user_errors
+def gui(
+    ctx: typer.Context,
+    port: Annotated[int | None, typer.Option(min=1, max=65535)] = None,
+    no_browser: Annotated[bool, typer.Option("--no-browser")] = False,
+) -> None:
+    """Open the local-file repair workbench in your browser."""
+    from .gui import run_gui
+
+    run_gui(ctx.obj, port=port, open_browser=not no_browser)
+
+
+@app.command()
+@user_errors
+def repair_local(
+    ctx: typer.Context,
+    music_dir: Annotated[list[Path], typer.Option("--music-dir", help="Music folder; repeatable.")],
+    playlist: Annotated[str | None, typer.Option("--playlist", "-p")] = None,
+    from_scan: Annotated[Path | None, typer.Option("--from-scan")] = None,
+    all_local: Annotated[bool, typer.Option("--all-local")] = False,
+    position: Annotated[list[int] | None, typer.Option("--position", min=1)] = None,
+    stage_dir: Annotated[Path | None, typer.Option("--stage-dir")] = None,
+) -> None:
+    """Find on-disk replacements; optionally stage manually approved copies."""
+    from .local_repair import AudioMatcher, index_audio, select_occurrences, stage_replacements
+    from .ui.inspection import duration_text
+
+    if playlist and from_scan:
+        raise typer.BadParameter("Choose --playlist or --from-scan, not both.")
+    if from_scan:
+        capture = CaptureStore.load(from_scan)
+    else:
+        with services(ctx.obj) as (_, client):
+            playlist_id = (
+                parse_playlist_argument(playlist)
+                if playlist
+                else select_playlist(client, ctx.obj.data_dir)
+            )
+            capture = PlaylistScanner(client, attempts=ctx.obj.scan_attempts).scan(playlist_id)
+            CaptureStore(ctx.obj.data_dir).save(capture)
+    tracks = select_occurrences(capture, positions=position, all_local=all_local)
+    if not tracks:
+        console.print("No selected local entries. Try --all-local if Spotify shows broken files.")
+        return
+    if stage_dir and stage_dir.expanduser().exists():
+        raise typer.BadParameter("The staging folder must not already exist.")
+    index = index_audio(music_dir)
+    console.print(
+        f"Indexed {len(index.files)} audio files; skipped {index.unreadable_files} unreadable "
+        f"files and {index.unreadable_directories} unreadable folders."
+    )
+    matcher = AudioMatcher(index.files)
+    selections = []
+    for track in tracks:
+        console.print(
+            Text(
+                f"#{track.playlist_position + 1}  {track.title or '(unknown title)'}  "
+                f"{' / '.join(track.artists)}",
+                style="bold",
+            )
+        )
+        matches = matcher.candidates(track)
+        if not matches:
+            console.print("  No plausible matches.")
+            continue
+        for rank, candidate in enumerate(matches, 1):
+            audio = candidate.audio
+            console.print(
+                Text(
+                    f"  {rank}. {audio.title or audio.path.stem} — "
+                    f"{' / '.join(audio.artists) or '(no artist tag)'}, "
+                    f"{duration_text(audio.duration_ms)} ({candidate.title_source})"
+                )
+            )
+            console.print(Text(f"     {audio.path}"))
+        if stage_dir:
+            answer = IntPrompt.ask(
+                "Choose a copy to stage (0 to skip)",
+                default=0,
+                choices=[str(i) for i in range(len(matches) + 1)],
+            )
+            if answer:
+                selections.append((track, matches[answer - 1].audio))
+    if stage_dir and selections:
+        stage_replacements(stage_dir, capture, selections)
+        console.print(Text(f"Staged {len(selections)} replacements: {stage_dir.expanduser()}"))
+        console.print("Add this folder as a source in Spotify Desktop, then re-add and verify.")
+    console.print("No playlist changes were made.")
+
+
+@app.command()
+@user_errors
 def status(ctx: typer.Context) -> None:
     """Inspect cached login and saved scan baselines without contacting Spotify."""
     settings: Settings = ctx.obj

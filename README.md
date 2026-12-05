@@ -9,6 +9,55 @@ duplicates, and unmatched local files.
 It can also remove local copies when a web migration has already added their
 Spotify counterparts to the playlist.
 
+## Repair broken local files (browser GUI)
+
+If you still have the audio files and want to keep them as **local tracks**, use
+this workflow instead of `migrate`, which replaces locals with Spotify catalogue
+tracks:
+
+```bash
+spotify-local-migrate gui
+```
+
+It opens the Local Repair Workbench at `http://127.0.0.1:8765/` by default. The
+server runs only on loopback. Use `--no-browser` to open the URL yourself, or
+`--port 8766` if the default port is busy. Keep the command running while using
+it; press Ctrl+C to stop it.
+
+1. **Load a playlist.** Connect Spotify for read-only access, or open a saved
+   `original.json` capture without signing in. To connect, configure your
+   developer app as described under [Setup](#setup) and register the exact
+   redirect URI shown in the GUI. You can enter the Client ID in the GUI for this
+   session or set it in `.env` to reuse it after a restart.
+2. **Find matches.** Enter the folder(s) that now contain your music. The
+   workbench compares playlist titles and URI metadata with current audio tags,
+   filenames, and runtimes. A missing Spotify duration is only a hint, not a
+   playback check. If the broken tracks aren’t detected, choose **All local
+   tracks** or enter their positions (1-based in the full playlist). **Refresh
+   files** picks up changes on disk without loading the playlist again.
+3. **Review and stage.** Select the versions you recognize and copy them to a
+   new staging folder. The folder’s `manifest.json` records the original
+   playlist positions, including duplicates. No tracks are assumed to match
+   automatically, and neither your playlist nor your source files are modified.
+4. **Finish in Spotify Desktop.** Add the folder under **Settings → Library →
+   Show Local Files → Add a source**, then re-add replacements from **Your
+   Library → Local Files**. Verify that the new entries play before removing
+   the old ones. Keep the staging folder if Spotify is using those copies.
+
+[Spotify’s Web API cannot add local files to playlists](https://developer.spotify.com/documentation/web-api/concepts/playlists#local-files),
+so the final step requires the desktop client. If only a file’s path changed,
+try enabling its current folder in Desktop first; you may not need to replace
+that playlist entry. Indexing a format in the workbench doesn’t guarantee that
+Spotify Desktop will import or play it.
+
+For a terminal-only preview or interactive staging, use:
+
+```bash
+spotify-local-migrate repair-local -p PLAYLIST_URL --music-dir ~/Music
+spotify-local-migrate repair-local --from-scan PATH/TO/original.json --music-dir ~/Music \
+  --all-local --stage-dir ~/spotify-repair
+```
+
 ## Implementation details
 
 The scanner captures every ordered playlist occurrence. Matching cleans title

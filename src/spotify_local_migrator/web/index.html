@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Local Repair Workbench</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header>
+    <div><p class="eyebrow">Spotify Local Migrator</p><h1>Local Repair Workbench</h1></div>
+    <span id="connection" class="pill">Checking connection…</span>
+  </header>
+  <main>
+    <p class="intro">Find current copies of broken playlist tracks, compare the results, and stage the files you want to re-add in Spotify Desktop.</p>
+    <div id="notice" role="status" aria-live="polite" hidden></div>
+    <div class="grid">
+      <section aria-labelledby="playlist-title">
+        <h2 id="playlist-title"><span>01</span> Load a playlist</h2>
+        <details id="login-panel">
+          <summary>Connect Spotify</summary>
+          <p>Use a <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">Spotify developer app</a> with this exact redirect URI:</p>
+          <code id="redirect"></code>
+          <label for="client-id">Client ID <small id="client-hint"></small></label>
+          <div class="controls"><input id="client-id" autocomplete="off" placeholder="Spotify Client ID"><button id="login">Connect</button></div>
+        </details>
+        <label for="playlist">Playlist link or ID</label>
+        <div class="controls"><input id="playlist" placeholder="https://open.spotify.com/playlist/…"><button class="primary" id="load">Load</button></div>
+        <div class="controls playlist-controls"><button id="browse">List my playlists</button><select id="playlist-list" aria-label="Choose one of your playlists" hidden></select></div>
+        <label for="capture-file">Or open a saved scan <small>(no login needed)</small></label>
+        <input id="capture-file" type="file" accept=".json,application/json">
+        <p id="loaded" class="accent" hidden></p>
+      </section>
+      <section aria-labelledby="scan-title">
+        <h2 id="scan-title"><span>02</span> Compare with disk</h2>
+        <label for="roots">Music folders <small>one path per line</small></label>
+        <textarea id="roots" rows="3" placeholder="~/Music&#10;~/Downloads/Mixtapes" spellcheck="false">~/Music</textarea>
+        <label for="mode">Tracks to check</label>
+        <select id="mode">
+          <option value="missing">Local tracks missing a Spotify duration</option>
+          <option value="all">All local tracks</option>
+          <option value="positions">Specific playlist positions</option>
+        </select>
+        <div id="positions-row" hidden>
+          <label for="positions">Positions <small>count from 1, including regular tracks</small></label>
+          <input id="positions" placeholder="2, 13, 31">
+        </div>
+        <p class="muted">A missing duration is a hint, not a playback test. Choose “All local tracks” if broken entries don’t show up.</p>
+        <div class="controls scan-controls"><button class="primary" id="scan" disabled>Find matches</button><button id="rescan" disabled>Refresh files</button></div>
+      </section>
+    </div>
+    <section id="results" aria-labelledby="results-title" hidden>
+      <div class="results-header"><h2 id="results-title"><span>03</span> Review replacements</h2><span class="pill" id="count"></span></div>
+      <p id="index-info" class="muted"></p>
+      <label class="check"><input type="checkbox" id="matches-only"> Hide entries with no candidates</label>
+      <div id="rows"></div>
+      <div class="stage-controls">
+        <div>
+          <label for="stage-folder">New staging folder <small>its parent must already exist</small></label>
+          <div class="controls"><input id="stage-folder" placeholder="~/spotify-repair"><button class="primary" id="stage" disabled>Stage copies</button></div>
+        </div>
+        <p class="muted">Only selected files are copied. Your originals and playlist are not changed.</p>
+      </div>
+      <div class="done" id="done" hidden>
+        <h3>Ready for Spotify Desktop</h3>
+        <p id="destination"></p>
+        <ol>
+          <li>In Spotify Desktop, open <strong>Settings → Library → Show Local Files → Add a source</strong> and add the staging folder.</li>
+          <li>Go to <strong>Your Library → Local Files</strong>. Re-add the matching tracks to your playlist, following the positions in <code>manifest.json</code>.</li>
+          <li>Play the new entries, then remove only their broken counterparts. Keep the staging folder available if Spotify is using those copies.</li>
+        </ol>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
